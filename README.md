@@ -1,57 +1,68 @@
-# Solar Energy Monitoring System 🌞
+# Solar monitor
 
-A project utilizing the ESP32 to monitor real-time power output from a solar panel and autonomously manage a connected load based on available energy.
+Measures a 12 V panel and connects a load only while the sun can carry it.
 
-## Overview
+**[Try it in your browser](https://nodenexus.github.io/Solar-Energy-Monitoring-System/)**
 
-This system tracks the instantaneous electrical output (Voltage, Current, and Power) of a solar array. It employs a smart load-shedding mechanism using a relay, ensuring that the connected appliance is only powered when the generated solar power exceeds a minimum operational threshold. This prevents battery deep discharge and ensures efficient use of solar energy.
+[![Solar monitor, shown in its browser demo](https://nodenexus.github.io/Solar-Energy-Monitoring-System/preview.png)](https://nodenexus.github.io/Solar-Energy-Monitoring-System/)
 
-## Features
+## What it does
 
-* **Real-Time Monitoring:** Calculates and displays Voltage (V), Current (A), and Power (W) output.
-* **Web Interface:** Access monitoring data and load status via a local Wi-Fi web server (auto-refreshing).
-* **Smart Load Control:** Automatically connects the load when power $\ge$ `MIN_POWER_TO_CONNECT_W` and disconnects it when power drops.
-* **Calibration Ready:** Code includes variables for easy calibration of the voltage and current sensors specific to your setup.
+- Shows volts, amps, watts and watt-hours live.
+- Connects the load after ten seconds above 15 V, so a passing gap in the clouds is not enough.
+- Lets go when the panel sags below 11.5 V, rests for a minute and tries again.
+- Finds the current sensor's true zero by itself whenever the load is off.
 
-## Hardware Requirements
+## Parts
 
-| Component | Quantity | Notes |
-| :--- | :--- | :--- |
-| **ESP32** or **ESP8266** | 1 | Microcontroller with built-in Wi-Fi and ADC inputs. |
-| **Voltage Sensor Module** | 1 | Used for high voltage measurement (e.g., up to 25V DC). |
-| **Current Sensor Module** | 1 | e.g., **ACS712** (5A or 20A version) for DC current measurement. |
-| **1-Channel Relay Module** | 1 | To control the connected load. |
-| **Solar Panel & Load** | 1 | The energy source and appliance to monitor. |
-| **Jumper Wires** | Various | |
+- ESP32 dev board
+- 12 V solar panel
+- 100 kΩ and 15 kΩ resistor for the voltage
+- ACS712 5 A current sensor
+- 10 kΩ and 20 kΩ resistor for the current sensor
+- Relay board
 
-## Wiring Diagram
+## Wiring
 
-**⚠️ WARNING:** Working with solar panels and loads requires careful handling. Ensure all connections are secure, especially the current sensor which goes in series with the load.
+| Part | Pin | Board | Note |
+|---|---|---|---|
+| Panel + | through the divider | GPIO34 | 100 kΩ from the panel, 15 kΩ to GND |
+| ACS712 | OUT | GPIO35 | through a 10 kΩ / 20 kΩ divider |
+| Load relay | IN | GPIO27 |  |
 
-1.  **Voltage Sensor:**
-    * **VCC** $\rightarrow$ **ESP32 3.3V**
-    * **GND** $\rightarrow$ **ESP32 GND**
-    * **Signal (S)** $\rightarrow$ **ESP32 GPIO 34**
+ACS712 and relay to 5 V. Join the panel's negative wire to the ESP32 ground.
 
-2.  **Current Sensor (ACS712 DC):**
-    * **VCC** $\rightarrow$ **ESP32 5V** (or external 5V)
-    * **GND** $\rightarrow$ **ESP32 GND**
-    * **Vout (Analog Output)** $\rightarrow$ **ESP32 GPIO 35**
-    * **Load:** Connect the solar panel positive output $\rightarrow$ Current Sensor **IN**, Current Sensor **OUT** $\rightarrow$ Relay/Load.
+## Build it
 
-3.  **Load Relay Module:**
-    * **VCC** $\rightarrow$ **ESP32 5V**
-    * **GND** $\rightarrow$ **ESP32 GND**
-    * **IN** $\rightarrow$ **ESP32 GPIO 27**
-    * **Load Connection:** Connect the power line for the load through the relay's **COM** and **NO** (Normally Open) terminals.
+1. Next to `SolarEnergyMonitoringSystem.ino`, copy `secrets.example.h` to `secrets.h` and put your Wi-Fi name and password in it. Git ignores that file.
+2. Open `SolarEnergyMonitoringSystem.ino` in the Arduino IDE, choose the board **ESP32 Dev Module** and upload.
+3. Open the Serial Monitor at 115200 baud. It prints the address to open on your phone.
 
-## Software Setup and Installation
+Libraries, from the Arduino Library Manager: ArduinoJson 7.4.3.
 
-1.  **Arduino IDE:** Ensure the ESP32 board core is installed.
-2.  **Libraries:** `WiFi.h` and `WebServer.h` (Standard ESP core libraries).
-3.  **Critical Calibration:**
-    * **Voltage:** Adjust `VOLTAGE_SCALE_FACTOR` based on your sensor's voltage divider ratio.
-    * **Current:** **Crucially, measure the actual analog value** on `CURRENT_PIN` when no current is flowing and adjust the `ZERO_CURRENT_OFFSET` and `CURRENT_SENSITIVITY` if necessary for accuracy.
-    * Set the `MIN_POWER_TO_CONNECT_W` threshold to your desired value.
-4.  **Upload:** Update Wi-Fi credentials and upload the code to the ESP32.
-5.  **Access:** Open the Serial Monitor to find the assigned **IP Address**. Access this IP in a web browser to view the solar energy metrics.
+## Settings
+
+At the top of `SolarEnergyMonitoringSystem.ino`:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `CONNECT_VOLTS` | 15 | Unloaded voltage that counts as good light. |
+| `DISCONNECT_VOLTS` | 11.5 | Sagging below this means the load is too heavy. |
+| `MIN_WATTS` | 1 | Below this there is no load worth powering. |
+
+## How it works
+
+With the relay open no current flows, so the power reads zero however bright it is. A sketch that waits for enough *power* before connecting waits forever. This one decides by *voltage*, and checks the power once the load is running.
+
+## Tested
+
+The sketch compiles for the **ESP32 Dev Module** (esp32:esp32 4.0.0), and GitHub compiles it again on every push. The code was rewritten in December 2026 and has not run on a real board since. Check the wiring and try it without a load first.
+
+## Good to know
+
+- Do not use the common 30k / 7.5k voltage module here. A "12 V" panel reaches about 21 V, which would put more than 4 V on the pin.
+- This is a monitor and a switch, not a battery charge controller.
+
+## Licence
+
+[MIT](LICENSE)
